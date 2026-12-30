@@ -91,7 +91,7 @@ jobs:
           rm -rf prebuilts/clang-git
 
           sudo apt-get install -y cmake libdw-dev zlib1g-dev
-          git clone --depth=1 --recurse-submodules --branch v1.27 https://github.com/acmel/dwarves.git /tmp/pahole-1.27
+          git clone --depth=1 --recurse-submodules --branch v1.29 https://github.com/acmel/dwarves.git /tmp/pahole-1.27
           cmake -B /tmp/pahole-1.27/build -S /tmp/pahole-1.27 -D__LIB=lib -DCMAKE_INSTALL_PREFIX=/usr/local
           sudo cmake --build /tmp/pahole-1.27/build -j"$(nproc)" --target install
           sudo ldconfig
@@ -177,7 +177,7 @@ jobs:
           rm -rf prebuilts/clang-git
 
           sudo apt-get install -y cmake libdw-dev zlib1g-dev
-          git clone --depth=1 --recurse-submodules --branch v1.27 https://github.com/acmel/dwarves.git /tmp/pahole-1.27
+          git clone --depth=1 --recurse-submodules --branch v1.29 https://github.com/acmel/dwarves.git /tmp/pahole-1.27
           cmake -B /tmp/pahole-1.27/build -S /tmp/pahole-1.27 -D__LIB=lib -DCMAKE_INSTALL_PREFIX=/usr/local
           sudo cmake --build /tmp/pahole-1.27/build -j"$(nproc)" --target install
           sudo ldconfig
