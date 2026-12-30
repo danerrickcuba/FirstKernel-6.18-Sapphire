@@ -125,48 +125,80 @@ split_boot;
 flash_boot;
 rm -f "$AKHOME/Image";
 
-### Step B: Swap Stage 1 lib/modules/* in-place inside vendor_boot$SLOT
-vendor_boot_attributes() {
-  true;
-}
-BLOCK=vendor_boot;
-IS_SLOT_DEVICE=1;
-RAMDISK_COMPRESSION=auto;
-PATCH_VBMETA_FLAG=auto;
-reset_ak;
-
+### Step B: Swap Stage 1 lib/modules/* in-place inside vendor_boot$SLOT (Header v4 safe)
 ui_print "- Step B: Swapping Stage 1 modules in vendor_boot$SLOT..."
-dump_boot;
+VB_RAW=/tmp/ak3_vb_orig.img
+VB_NEW=/tmp/ak3_vb_new.img
+VB_RD_DIR=/tmp/ak3_vb_rd
+rm -rf "$VB_RAW" "$VB_NEW" "$VB_RD_DIR"
+mkdir -p "$VB_RD_DIR"
 
-MOD_SWAPPED=0
-if [ -d "$VENDORRD" ]; then
-  for vdir in "$VENDORRD"/*; do
-    if [ -d "$vdir/lib/modules" ]; then
-      ui_print "  Updating $(basename "$vdir")/lib/modules in-place..."
-      rm -rf "$vdir/lib/modules"/*
-      tar -xzf "$AKHOME/stage1_modules.tar.gz" -C "$vdir/lib/modules" || abort "Failed extracting stage1_modules.tar.gz!"
-      set_perm_recursive 0 0 755 644 "$vdir/lib/modules"
-      MOD_SWAPPED=$((MOD_SWAPPED + 1))
-    fi
-  done
+dd if="$VB_DEV" of="$VB_RAW" bs=4096 2>/dev/null || abort "Failed dumping $VB_DEV!"
+
+# Parse vendor_boot_img_hdr_v4 fields (page_size=4096)
+VB_MAGIC=$(dd if="$VB_RAW" bs=1 count=8 2>/dev/null)
+[ "$VB_MAGIC" = "VNDRBOOT" ] || abort "Invalid vendor_boot magic: $VB_MAGIC"
+PG_SZ=$(od -An -tu4 -j 12 -N 4 "$VB_RAW" | awk '{print $1}')
+RD_SZ=$(od -An -tu4 -j 24 -N 4 "$VB_RAW" | awk '{print $1}')
+DTB_SZ=$(od -An -tu4 -j 2112 -N 4 "$VB_RAW" | awk '{print $1}')
+TBL_SZ=$(od -An -tu4 -j 2128 -N 4 "$VB_RAW" | awk '{print $1}')
+TBL_NUM=$(od -An -tu4 -j 2132 -N 4 "$VB_RAW" | awk '{print $1}')
+TBL_ESZ=$(od -An -tu4 -j 2136 -N 4 "$VB_RAW" | awk '{print $1}')
+BC_SZ=$(od -An -tu4 -j 2140 -N 4 "$VB_RAW" | awk '{print $1}')
+
+align_pg() { echo $(( ($1 + PG_SZ - 1) / PG_SZ * PG_SZ )); }
+RD_ALIGN=$(align_pg "$RD_SZ")
+DTB_ALIGN=$(align_pg "$DTB_SZ")
+TBL_ALIGN=$(align_pg "$TBL_SZ")
+BC_ALIGN=$(align_pg "$BC_SZ")
+
+# Extract compressed vendor_ramdisk (offset = PG_SZ) and unpack cpio
+dd if="$VB_RAW" of=/tmp/ak3_vb_rd.lz4 bs=1 skip="$PG_SZ" count="$RD_SZ" 2>/dev/null
+"$BIN/busybox" lz4 -d /tmp/ak3_vb_rd.lz4 /tmp/ak3_vb_rd.cpio 2>/dev/null || abort "Failed decompressing vendor_boot ramdisk!"
+(cd "$VB_RD_DIR" && "$BIN/busybox" cpio -idm < /tmp/ak3_vb_rd.cpio >/dev/null 2>&1) || abort "Failed unpacking vendor_boot cpio!"
+[ -d "$VB_RD_DIR/lib/modules" ] || abort "No lib/modules directory inside vendor_boot ramdisk!"
+
+# Replace lib/modules/* in-place (preserves fstab.qcom & FBE disabler!)
+rm -rf "$VB_RD_DIR/lib/modules"/*
+tar -xzf "$AKHOME/stage1_modules.tar.gz" -C "$VB_RD_DIR/lib/modules" || abort "Failed extracting stage1_modules.tar.gz!"
+set_perm_recursive 0 0 755 644 "$VB_RD_DIR/lib/modules"
+
+# Repack cpio + lz4 legacy
+(cd "$VB_RD_DIR" && find . -mindepth 1 | sed 's#^\./##' | LC_ALL=C sort | "$BIN/busybox" cpio -o -H newc -R 0:0 2>/dev/null) | "$BIN/busybox" lz4 -l -9 > /tmp/ak3_vb_rd_new.lz4 || abort "Failed recompressing vendor_boot ramdisk!"
+NEW_RD_SZ=$(wc -c < /tmp/ak3_vb_rd_new.lz4)
+NEW_RD_ALIGN=$(align_pg "$NEW_RD_SZ")
+
+# Extract trailing tail (dtb + ramdisk_table + bootconfig)
+TAIL_SKIP=$((PG_SZ + RD_ALIGN))
+TAIL_LEN=$((DTB_ALIGN + TBL_ALIGN + BC_ALIGN))
+dd if="$VB_RAW" of=/tmp/ak3_vb_tail.bin bs=4096 skip=$((TAIL_SKIP / 4096)) count=$((TAIL_LEN / 4096)) 2>/dev/null
+
+# Patch vendor_ramdisk_size in header (offset 24) and table entry 0 (offset DTB_ALIGN + 0)
+dd if="$VB_RAW" of=/tmp/ak3_vb_hdr.bin bs=4096 count=1 2>/dev/null
+write_u32() {
+  local file="$1" off="$2" val="$3"
+  printf "\\x$(printf '%02x' $((val & 255)))\\x$(printf '%02x' $(((val >> 8) & 255)))\\x$(printf '%02x' $(((val >> 16) & 255)))\\x$(printf '%02x' $(((val >> 24) & 255)))"     | dd of="$file" bs=1 seek="$off" count=4 conv=notrunc 2>/dev/null
+}
+write_u32 /tmp/ak3_vb_hdr.bin 24 "$NEW_RD_SZ"
+if [ "$TBL_NUM" -ge 1 ]; then
+  write_u32 /tmp/ak3_vb_tail.bin "$DTB_ALIGN" "$NEW_RD_SZ"
 fi
-[ "$MOD_SWAPPED" -gt 0 ] || abort "No lib/modules directory found inside vendor_boot$SLOT ramdisk!"
-if grep -q 'fmt=\[lz4_lg\]' "$SPLITIMG/infotmp" 2>/dev/null; then
-  ui_print "  Converting vendor_boot$SLOT ramdisk compression lz4_lg -> lz4_legacy..."
-  repack_ramdisk;
-  for rd in "$AKHOME"/*-new.cpio; do
-    [ -f "$rd" ] || continue
-    if "$BIN/magiskboot" decompress "$rd" "$rd.raw" 2>/dev/null && [ -s "$rd.raw" ]; then
-      mv -f "$rd.raw" "$rd"
-    fi
-    "$BIN/magiskboot" compress=lz4_legacy "$rd" "$rd.lz4" || abort "Failed lz4_legacy compress on $(basename "$rd")!"
-    mv -f "$rd.lz4" "$rd"
-  done
-  RAMDISK_COMPRESSION=none;
-  flash_boot;
-else
-  write_boot;
-fi
+
+# Assemble padded new vendor_boot image and flash to $VB_DEV
+cat /tmp/ak3_vb_hdr.bin /tmp/ak3_vb_rd_new.lz4 > "$VB_NEW"
+PAD_RD=$((NEW_RD_ALIGN - NEW_RD_SZ))
+[ "$PAD_RD" -gt 0 ] && dd if=/dev/zero bs=1 count="$PAD_RD" >> "$VB_NEW" 2>/dev/null
+cat /tmp/ak3_vb_tail.bin >> "$VB_NEW"
+
+VB_PART_SZ=$(blockdev --getsize64 "$VB_DEV" 2>/dev/null || wc -c < "$VB_RAW")
+VB_NEW_SZ=$(wc -c < "$VB_NEW")
+[ "$VB_NEW_SZ" -le "$VB_PART_SZ" ] || abort "New vendor_boot ($VB_NEW_SZ B) exceeds partition ($VB_PART_SZ B)!"
+
+blockdev --setrw "$VB_DEV" 2>/dev/null || true
+dd if="$VB_NEW" of="$VB_DEV" bs=4096 conv=fsync 2>/dev/null || abort "Failed writing new vendor_boot to $VB_DEV!"
+sync
+rm -rf "$VB_RAW" "$VB_NEW" "$VB_RD_DIR" /tmp/ak3_vb_*
+ui_print "  vendor_boot$SLOT updated cleanly ($RD_SZ B -> $NEW_RD_SZ B)"
 
 ### Step C: Flash unpadded vdlkm_creek.img to vendor_dlkm$SLOT + SHA256 verification
 ui_print "- Step C: Flashing vdlkm_creek.img to $VDLKM_NAME..."
