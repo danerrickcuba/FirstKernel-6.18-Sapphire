@@ -285,6 +285,17 @@ find "$VENDOR/xiaomi/adsprpc-515" -name '*.ko' -exec cp -f {} "$PAYLOAD/" \;
 find "$VENDOR/xiaomi/adsprpc-515" -type f \( -name '*.o' -o -name '*.a' -o -name '.*.cmd' -o -name '*.mod' -o -name '*.mod.c' \) -delete
 print_stats "Phase 3 end"
 
+
+if [ -d "$VENDOR/creek-extra" ]; then
+  echo "=== Phase 3b: Build creek-extra (lc_chg, subpmic, bq28z610, silead_fp) ==="
+  run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$BUILD_JOBS" M="$VENDOR/creek-extra" \
+    SOC="$SOC" KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla \
+    KBUILD_EXTRA_SYMBOLS="$SOC/Module.symvers" \
+    KCFLAGS="-Wno-error -Werror=incompatible-function-pointer-types" -k modules 2>&1 | tee "$LOGDIR/creek_extra.log" || true
+  find "$VENDOR/creek-extra" -name "*.ko" -exec cp -f {} "$PAYLOAD/" \;
+  find "$VENDOR/creek-extra" -type f \( -name "*.o" -o -name "*.a" -o -name ".*.cmd" -o -name "*.mod" -o -name "*.mod.c" \) -delete
+fi
+
 echo "=== Phase 4: Build all 13 techpacks ==="
 TPCONF="$ASSETS/tp-autoconf.h"
 MMINC="$TP/synx-kernel/msm/synx $TP/synx-kernel/include $TP/synx-kernel/include/uapi $TP/synx-kernel/include/uapi/synx/media $TP/mm-drivers/hw_fence/include $TP/mm-drivers/hfi_core/inc $TP/mm-drivers/msm_ext_display/include $TP/mm-drivers/sync_fence/include $TP/securemsm-kernel/hdcp $TP/securemsm-kernel/include $TP/securemsm-kernel/include/linux $TP/dsp-kernel/include"
@@ -360,7 +371,7 @@ done
 
 echo "=== Phase 6: Stage 1 + Stage 2 + AnyKernel3 Packaging ($VAR_LABEL / $LTO_SUFFIX) ==="
 STAGE1_TAR="$WS_ROOT/stage1_modules.tar.gz"
-VDLKM_IMG="$WS_ROOT/vdlkm_tapas.img"
+VDLKM_IMG="$WS_ROOT/vdlkm_creek.img"
 STRIP_BIN="$(command -v llvm-strip)"
 MKFS_EROFS="$(command -v mkfs.erofs)"
 FSCK_EROFS="$(command -v fsck.erofs)"
@@ -384,17 +395,17 @@ cp -a "$AK3_TPL" "$AK3_WORK"
 rm -rf "$AK3_WORK/boot-files"
 cp -f "$OUT/arch/arm64/boot/Image" "$AK3_WORK/Image"
 cp -f "$STAGE1_TAR" "$AK3_WORK/stage1_modules.tar.gz"
-cp -f "$VDLKM_IMG" "$AK3_WORK/vdlkm_tapas.img"
+cp -f "$VDLKM_IMG" "$AK3_WORK/vdlkm_creek.img"
 
 VER_TAG=""
-ZIP_NAME="AnyKernel3-${KV}-tapas-topaz-${VAR_LABEL}-${LTO_SUFFIX}.zip"
+ZIP_NAME="AnyKernel3-${KV}-creek-${VAR_LABEL}-${LTO_SUFFIX}.zip"
 
 sed -i "s/^kernel\.string=.*/kernel.string=${KREL} (${VAR_LABEL}\/${LTO_SUFFIX}) by sanketrohilla/" "$AK3_WORK/anykernel.sh"
 cat > "$AK3_WORK/banner" <<EOF
 ========================================
   ${KREL} Universal AK3
   Variant : ${VAR_LABEL} (${LTO_SUFFIX})
-  Devices : tapas / topaz (SM6225)
+  Devices : creek (Redmi 15 4G / POCO M7 4G - SM6225)
   Android : 13 - 18+ (Stage1 + DLKM)
   Guard   : Baseband-Guard + BBR + MGLRU + sm6225-IO
 ========================================

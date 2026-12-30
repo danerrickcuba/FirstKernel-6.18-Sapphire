@@ -9,8 +9,8 @@ do.modules=0
 do.systemless=0
 do.cleanup=1
 do.cleanuponabort=0
-device.name1=tapas
-device.name2=topaz
+device.name1=creek
+device.name2=creek_global
 device.name3=
 device.name4=
 device.name5=
@@ -42,8 +42,8 @@ if [ ! -f "$AKHOME/Image" ] && [ -f "$AKHOME/boot-files/Image" ]; then
 fi
 [ -f "$AKHOME/Image" ] || abort "Missing kernel Image in AnyKernel3 package!"
 [ -f "$AKHOME/stage1_modules.tar.gz" ] || abort "Missing stage1_modules.tar.gz!"
-VDLKM_IMG="$AKHOME/vdlkm_tapas.img"
-[ -f "$VDLKM_IMG" ] || abort "Missing vdlkm_tapas.img!"
+VDLKM_IMG="$AKHOME/vdlkm_creek.img"
+[ -f "$VDLKM_IMG" ] || abort "Missing vdlkm_creek.img!"
 
 case "$SLOT" in
   _a) SLOT_NUM=0 ;;
@@ -116,7 +116,7 @@ fi
 [ -e "$VDLKM_DEV" ] || abort "Cannot find $VDLKM_DEV!"
 ui_print "  $VDLKM_NAME size: $VDLKM_PART_BYTES bytes (image: $VDLKM_IMG_BYTES bytes)"
 if [ "$VDLKM_PART_BYTES" -lt "$VDLKM_IMG_BYTES" ]; then
-  abort "$VDLKM_NAME partition ($VDLKM_PART_BYTES B) is smaller than vdlkm_tapas.img ($VDLKM_IMG_BYTES B)!"
+  abort "$VDLKM_NAME partition ($VDLKM_PART_BYTES B) is smaller than vdlkm_creek.img ($VDLKM_IMG_BYTES B)!"
 fi
 
 ### Step A: Flash kernel Image into boot$SLOT (preserves target cmdline/header)
@@ -168,8 +168,8 @@ else
   write_boot;
 fi
 
-### Step C: Flash unpadded vdlkm_tapas.img to vendor_dlkm$SLOT + SHA256 verification
-ui_print "- Step C: Flashing vdlkm_tapas.img to $VDLKM_NAME..."
+### Step C: Flash unpadded vdlkm_creek.img to vendor_dlkm$SLOT + SHA256 verification
+ui_print "- Step C: Flashing vdlkm_creek.img to $VDLKM_NAME..."
 VDLKM_REAL=$(readlink -f "$VDLKM_DEV" 2>/dev/null || echo "$VDLKM_DEV")
 umount_vdlkm_mounts "$VDLKM_DEV" "$VDLKM_REAL"
 
@@ -270,7 +270,7 @@ if [ "$DIRECT_OK" != "1" ]; then
     ui_print "  dd 4K skip=$IMG_BLK_OFF seek=$SEEK_4K count=$WRITE_4K -> super"
     dd if="$VDLKM_IMG" of="$SUPER_DEV" bs=4096 skip="$IMG_BLK_OFF" seek="$SEEK_4K" count="$WRITE_4K" conv=fsync 2>/tmp/ak3_super_dd.log || {
       DD_ERR=$(cat /tmp/ak3_super_dd.log 2>/dev/null)
-      abort "dd to super failed ($DD_ERR). If run from root shell/app, Baseband-Guard blocks raw super writes — flash via Recovery GUI, adb sideload, or fastbootd (fastboot flash $VDLKM_NAME vdlkm_tapas.img)!"
+      abort "dd to super failed ($DD_ERR). If run from root shell/app, Baseband-Guard blocks raw super writes — flash via Recovery GUI, adb sideload, or fastbootd (fastboot flash $VDLKM_NAME vdlkm_creek.img)!"
     }
     IMG_BLK_OFF=$((IMG_BLK_OFF + WRITE_4K))
     REM_BYTES=$((REM_BYTES - WRITE_4K * 4096))
