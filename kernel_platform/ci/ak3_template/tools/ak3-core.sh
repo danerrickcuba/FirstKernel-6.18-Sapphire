@@ -129,14 +129,14 @@ split_boot() {
   elif [ -f "$BIN/rkcrc" ]; then
     dd bs=4096 skip=8 iflag=skip_bytes conv=notrunc if=$BOOTIMG of=ramdisk.cpio.gz;
   else
-    (set -o pipefail; magiskboot unpack -h $BOOTIMG 2>&1 | tee infotmp >&2) || (set -o pipefail; magiskboot unpack $BOOTIMG 2>&1 | tee infotmp >&2);
+    chmod 755 "$BIN/magiskboot" 2>/dev/null || true; (set -o pipefail; "$BIN/magiskboot" unpack -h $BOOTIMG 2>&1 | tee infotmp >&2) || (set -o pipefail; "$BIN/magiskboot" unpack $BOOTIMG 2>&1 | tee infotmp >&2);
     case $? in
       1) splitfail=1;;
     esac;
   fi;
 
   if [ $? != 0 -o "$splitfail" ]; then
-    abort "Splitting image failed. Aborting...";
+    abort "Splitting image failed ($(cat infotmp 2>/dev/null | tr '\n' ' ')): $BLOCK";
   fi;
   cd $AKHOME;
 }
