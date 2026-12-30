@@ -74,8 +74,10 @@ jobs:
             git libelf-dev libssl-dev lz4 pahole python3 unzip zip zstd erofs-utils rsync
 
           mkdir -p prebuilts/clang-repo prebuilts/kbt/linux_musl-x86/bin prebuilts/make43/bin
+          HOST="https://googlesource.com"
+          REPO="platform/prebuilts/clang/host/linux-x86"
           git clone --depth=1 --filter=blob:none --no-checkout \
-            "https://googlesource.com" prebuilts/clang-git
+            "${HOST}/${REPO}" prebuilts/clang-git
           (
             cd prebuilts/clang-git
             git sparse-checkout init --cone
@@ -147,8 +149,10 @@ jobs:
             git libelf-dev libssl-dev lz4 pahole python3 unzip zip zstd erofs-utils rsync
 
           mkdir -p prebuilts/clang-repo prebuilts/kbt/linux_musl-x86/bin prebuilts/make43/bin
+          HOST="https://googlesource.com"
+          REPO="platform/prebuilts/clang/host/linux-x86"
           git clone --depth=1 --filter=blob:none --no-checkout \
-            "https://googlesource.com" prebuilts/clang-git
+            "${HOST}/${REPO}" prebuilts/clang-git
           (
             cd prebuilts/clang-git
             git sparse-checkout init --cone
