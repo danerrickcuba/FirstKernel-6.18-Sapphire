@@ -107,7 +107,7 @@ jobs:
           export KBUILD_TOOLS_BIN="$PWD/prebuilts/kbt/linux_musl-x86/bin"
           export MAKE43_BIN="$PWD/prebuilts/make43/bin"
           ( while true; do sleep 60; echo "[MON $(date -u +%H:%M)] ram_avail=$(free -m | awk '/Mem:/{print $7}')MB swap=$(free -m | awk '/Swap:/{print $3}')MB"; done ) &
-          bash ws/kernel_platform/ci/scripts/build_all_ci.sh
+          WS_ROOT="$PWD/ws/kernel_platform" bash ws/kernel_platform/ci/scripts/build_all_ci.sh
           tar -I 'zstd -3 -T0' -C ws/kernel_platform -cf out-gki.tar.zst out-gki
           ls -lh out-gki.tar.zst
 
@@ -192,7 +192,7 @@ jobs:
           export KBUILD_TOOLS_BIN="$PWD/prebuilts/kbt/linux_musl-x86/bin"
           export MAKE43_BIN="$PWD/prebuilts/make43/bin"
           WS_ROOT=$PWD/ws/kernel_platform bash ws/kernel_platform/scripts/creek/import_creek_drivers.sh
-          bash ws/kernel_platform/ci/scripts/build_all_ci.sh
+          WS_ROOT="$PWD/ws/kernel_platform" bash ws/kernel_platform/ci/scripts/build_all_ci.sh
 
       - uses: actions/upload-artifact@v4
         with:
