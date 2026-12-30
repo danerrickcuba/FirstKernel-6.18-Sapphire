@@ -2,7 +2,7 @@
 set -euo pipefail
 
 WS_ROOT="${WS_ROOT:-$PWD}"
-VENDOR="$WS_ROOT/vendor"
+export VENDOR="$WS_ROOT/vendor"
 SOC="$WS_ROOT/soc"
 CREEK_SRC="/tmp/creek-oss"
 
@@ -98,7 +98,7 @@ for root, _, files in os.walk(base):
         orig = txt
         # Fix platform_driver / i2c_driver remove returning int -> void in 6.18
         txt = re.sub(
-            r'\bstatic\s+int\s+([a-zA-Z0-9_]+_remove)\s*\(\s*struct\s+(platform_device|i2c_client|spi_device)\s*\*\s*([a-zA-Z0-9_]+)\s*\)',
+            r'\b(?:static\s+)?int\s+([a-zA-Z0-9_]+_remove)\s*\(\s*struct\s+(platform_device|i2c_client|spi_device)\s*\*\s*([a-zA-Z0-9_]+)\s*\)',
             r'static void \1(struct \2 *\3)',
             txt
         )
@@ -162,7 +162,7 @@ endif
 ccflags-y += -include $(src)/creek_618_compat.h
 ccflags-y += -I$(src) -I$(src)/include -I$(src)/lc_chg -I$(src)/lc_chg/charger_class -I$(src)/lc_chg/charger_policy -I$(src)/lc_chg/common -I$(src)/lc_chg/fuelgauge -I$(src)/silead -I$(src)/xiaomi_fp -I$(src)/tcpc/inc
 ccflags-y += -I$(SOC)/include -I$(SOC)/include/uapi -I$(WS_ROOT)/qcom-modules/vendor/qcom/opensource/display-drivers/include
-ccflags-y += -DCONFIG_TYPEC_SRC_CURR_DFT=1500 -DCONFIG_TYPEC_SNK_CURR_LIMIT=3000
+ccflags-y += -DCONFIG_TYPEC_SRC_CURR_DFT=1500 -DCONFIG_TYPEC_SNK_CURR_LIMIT=3000 -DCONFIG_USB_POWER_DELIVERY=1 -DCONFIG_TCPC_DBG_PRESTR=\"\" -DCONFIG_MTK_HANDLE_PPS_RDO_LV_CHANGE=1
 ccflags-y += -Wno-error -Wno-format -Wno-implicit-fallthrough -Wno-missing-prototypes -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-return-type
 KB_EOF
 
