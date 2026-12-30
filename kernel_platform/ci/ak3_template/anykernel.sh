@@ -152,7 +152,7 @@ VB_MAGIC=$(dd if="$VB_RAW" bs=1 count=8 2>/dev/null)
 [ "$VB_MAGIC" = "VNDRBOOT" ] || abort "Invalid vendor_boot magic: $VB_MAGIC"
 PG_SZ=$(read_u32 12)
 RD_SZ=$(read_u32 24)
-DTB_SZ=$(read_u32 28)
+DTB_SZ=$(read_u32 2100)
 TBL_SZ=$(read_u32 2112)
 TBL_NUM=$(read_u32 2116)
 BC_SZ=$(read_u32 2124)
