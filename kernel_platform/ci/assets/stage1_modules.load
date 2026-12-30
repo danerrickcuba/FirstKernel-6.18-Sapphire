@@ -84,3 +84,5 @@ qrtr.ko
 ns.ko
 bootinfo.ko
 swinfo.ko
+goodix_fp.ko
+silead_fp.ko

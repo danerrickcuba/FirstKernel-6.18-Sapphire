@@ -8,7 +8,7 @@ CREEK_SRC="/tmp/creek-oss"
 echo "=== Importing creek drivers from XiaomiCreek/android_kernel_xiaomi_creek (cnb) ==="
 rm -rf "$CREEK_SRC"
 git clone --depth=1 --filter=blob:none --no-checkout --branch cnb \
-  "https://github.com" "$CREEK_SRC"
+  "https://github.com/XiaomiCreek/android_kernel_xiaomi_creek.git" "$CREEK_SRC"
 
 (
   cd "$CREEK_SRC"
