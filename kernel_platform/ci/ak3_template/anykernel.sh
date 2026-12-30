@@ -154,7 +154,7 @@ BC_ALIGN=$(align_pg "$BC_SZ")
 
 # Extract compressed vendor_ramdisk (offset = PG_SZ) and unpack cpio
 dd if="$VB_RAW" of=/tmp/ak3_vb_rd.lz4 bs=1 skip="$PG_SZ" count="$RD_SZ" 2>/dev/null
-"$BIN/busybox" lz4 -d /tmp/ak3_vb_rd.lz4 /tmp/ak3_vb_rd.cpio 2>/dev/null || abort "Failed decompressing vendor_boot ramdisk!"
+"$BIN/magiskboot" decompress /tmp/ak3_vb_rd.lz4 /tmp/ak3_vb_rd.cpio 2>/dev/null || abort "Failed decompressing vendor_boot ramdisk!"
 (cd "$VB_RD_DIR" && "$BIN/busybox" cpio -idm < /tmp/ak3_vb_rd.cpio >/dev/null 2>&1) || abort "Failed unpacking vendor_boot cpio!"
 [ -d "$VB_RD_DIR/lib/modules" ] || abort "No lib/modules directory inside vendor_boot ramdisk!"
 
@@ -164,7 +164,7 @@ tar -xzf "$AKHOME/stage1_modules.tar.gz" -C "$VB_RD_DIR/lib/modules" || abort "F
 set_perm_recursive 0 0 755 644 "$VB_RD_DIR/lib/modules"
 
 # Repack cpio + lz4 legacy
-(cd "$VB_RD_DIR" && find . -mindepth 1 | sed 's#^\./##' | LC_ALL=C sort | "$BIN/busybox" cpio -o -H newc -R 0:0 2>/dev/null) | "$BIN/busybox" lz4 -l -9 > /tmp/ak3_vb_rd_new.lz4 || abort "Failed recompressing vendor_boot ramdisk!"
+(cd "$VB_RD_DIR" && find . -mindepth 1 | sed 's#^\./##' | LC_ALL=C sort | "$BIN/busybox" cpio -o -H newc -R 0:0 2>/dev/null) | "$BIN/busybox" cat > /tmp/ak3_vb_rd_new.cpio && "$BIN/magiskboot" compress=lz4_legacy /tmp/ak3_vb_rd_new.cpio /tmp/ak3_vb_rd_new.lz4 || abort "Failed recompressing vendor_boot ramdisk!"
 NEW_RD_SZ=$(wc -c < /tmp/ak3_vb_rd_new.lz4)
 NEW_RD_ALIGN=$(align_pg "$NEW_RD_SZ")
 
