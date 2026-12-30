@@ -130,30 +130,44 @@ ui_print "- Step B: Swapping Stage 1 modules in vendor_boot$SLOT..."
 VB_RAW=/tmp/ak3_vb_orig.img
 VB_NEW=/tmp/ak3_vb_new.img
 VB_RD_DIR=/tmp/ak3_vb_rd
-rm -rf "$VB_RAW" "$VB_NEW" "$VB_RD_DIR"
+rm -rf "$VB_RAW" "$VB_NEW" "$VB_RD_DIR" /tmp/ak3_vb_*
 mkdir -p "$VB_RD_DIR"
 
 dd if="$VB_DEV" of="$VB_RAW" bs=4096 2>/dev/null || abort "Failed dumping $VB_DEV!"
 
-# Parse vendor_boot_img_hdr_v4 fields (page_size=4096)
+read_u32() {
+  od -An -tu4 -j "$1" -N 4 "$VB_RAW" | tr -dc '0-9'
+}
+write_u32() {
+  local file="$1" off="$2" val="$3"
+  local b0=$((val & 255))
+  local b1=$(((val >> 8) & 255))
+  local b2=$(((val >> 16) & 255))
+  local b3=$(((val >> 24) & 255))
+  printf "\\$(printf '%03o' $b0)\\$(printf '%03o' $b1)\\$(printf '%03o' $b2)\\$(printf '%03o' $b3)" \
+    | dd of="$file" bs=1 seek="$off" count=4 conv=notrunc 2>/dev/null
+}
+
 VB_MAGIC=$(dd if="$VB_RAW" bs=1 count=8 2>/dev/null)
 [ "$VB_MAGIC" = "VNDRBOOT" ] || abort "Invalid vendor_boot magic: $VB_MAGIC"
-PG_SZ=$(od -An -tu4 -j 12 -N 4 "$VB_RAW" | awk '{print $1}')
-RD_SZ=$(od -An -tu4 -j 24 -N 4 "$VB_RAW" | awk '{print $1}')
-DTB_SZ=$(od -An -tu4 -j 28 -N 4 "$VB_RAW" | awk '{print $1}')
-TBL_SZ=$(od -An -tu4 -j 2112 -N 4 "$VB_RAW" | awk '{print $1}')
-TBL_NUM=$(od -An -tu4 -j 2116 -N 4 "$VB_RAW" | awk '{print $1}')
-TBL_ESZ=$(od -An -tu4 -j 2120 -N 4 "$VB_RAW" | awk '{print $1}')
-BC_SZ=$(od -An -tu4 -j 2124 -N 4 "$VB_RAW" | awk '{print $1}')
+PG_SZ=$(read_u32 12)
+RD_SZ=$(read_u32 24)
+DTB_SZ=$(read_u32 28)
+TBL_SZ=$(read_u32 2112)
+TBL_NUM=$(read_u32 2116)
+BC_SZ=$(read_u32 2124)
 
+[ -n "$PG_SZ" ] && [ "$PG_SZ" -gt 0 ] || abort "Invalid PG_SZ=$PG_SZ"
 align_pg() { echo $(( ($1 + PG_SZ - 1) / PG_SZ * PG_SZ )); }
 RD_ALIGN=$(align_pg "$RD_SZ")
 DTB_ALIGN=$(align_pg "$DTB_SZ")
 TBL_ALIGN=$(align_pg "$TBL_SZ")
 BC_ALIGN=$(align_pg "$BC_SZ")
 
-# Extract compressed vendor_ramdisk (offset = PG_SZ) and unpack cpio
-dd if="$VB_RAW" of=/tmp/ak3_vb_rd.lz4 bs=1 skip="$PG_SZ" count="$RD_SZ" 2>/dev/null
+# Extract compressed vendor_ramdisk (at page 1) and decompress
+dd if="$VB_RAW" of=/tmp/ak3_vb_rd.lz4 bs=4096 skip=1 count=$((RD_ALIGN / 4096)) 2>/dev/null
+truncate -s "$RD_SZ" /tmp/ak3_vb_rd.lz4 2>/dev/null || dd if=/tmp/ak3_vb_rd.lz4 of=/tmp/ak3_vb_rd.trim bs=1 count="$RD_SZ" 2>/dev/null && [ -f /tmp/ak3_vb_rd.trim ] && mv -f /tmp/ak3_vb_rd.trim /tmp/ak3_vb_rd.lz4
+
 "$BIN/magiskboot" decompress /tmp/ak3_vb_rd.lz4 /tmp/ak3_vb_rd.cpio 2>/dev/null || abort "Failed decompressing vendor_boot ramdisk!"
 (cd "$VB_RD_DIR" && "$BIN/busybox" cpio -idm < /tmp/ak3_vb_rd.cpio >/dev/null 2>&1) || abort "Failed unpacking vendor_boot cpio!"
 [ -d "$VB_RD_DIR/lib/modules" ] || abort "No lib/modules directory inside vendor_boot ramdisk!"
@@ -163,42 +177,40 @@ rm -rf "$VB_RD_DIR/lib/modules"/*
 tar -xzf "$AKHOME/stage1_modules.tar.gz" -C "$VB_RD_DIR/lib/modules" || abort "Failed extracting stage1_modules.tar.gz!"
 set_perm_recursive 0 0 755 644 "$VB_RD_DIR/lib/modules"
 
-# Repack cpio + lz4 legacy
-(cd "$VB_RD_DIR" && find . -mindepth 1 | sed 's#^\./##' | LC_ALL=C sort | "$BIN/busybox" cpio -o -H newc -R 0:0 2>/dev/null) | "$BIN/busybox" cat > /tmp/ak3_vb_rd_new.cpio && "$BIN/magiskboot" compress=lz4_legacy /tmp/ak3_vb_rd_new.cpio /tmp/ak3_vb_rd_new.lz4 || abort "Failed recompressing vendor_boot ramdisk!"
-NEW_RD_SZ=$(wc -c < /tmp/ak3_vb_rd_new.lz4)
+# Repack cpio + lz4_legacy
+(cd "$VB_RD_DIR" && find . -mindepth 1 | sed 's#^\./##' | LC_ALL=C sort | "$BIN/busybox" cpio -o -H newc -R 0:0 2>/dev/null) > /tmp/ak3_vb_rd_new.cpio
+"$BIN/magiskboot" compress=lz4_legacy /tmp/ak3_vb_rd_new.cpio /tmp/ak3_vb_rd_new.lz4 || abort "Failed recompressing vendor_boot ramdisk!"
+NEW_RD_SZ=$(wc -c < /tmp/ak3_vb_rd_new.lz4 | tr -dc '0-9')
 NEW_RD_ALIGN=$(align_pg "$NEW_RD_SZ")
 
-# Extract trailing tail (dtb + ramdisk_table + bootconfig)
-TAIL_SKIP=$((PG_SZ + RD_ALIGN))
-TAIL_LEN=$((DTB_ALIGN + TBL_ALIGN + BC_ALIGN))
-dd if="$VB_RAW" of=/tmp/ak3_vb_tail.bin bs=4096 skip=$((TAIL_SKIP / 4096)) count=$((TAIL_LEN / 4096)) 2>/dev/null
+# Extract trailing tail (dtb + ramdisk_table + bootconfig) using exact 4K block counts
+TAIL_SKIP_4K=$((1 + RD_ALIGN / 4096))
+TAIL_CNT_4K=$(((DTB_ALIGN + TBL_ALIGN + BC_ALIGN) / 4096))
+dd if="$VB_RAW" of=/tmp/ak3_vb_tail.bin bs=4096 skip="$TAIL_SKIP_4K" count="$TAIL_CNT_4K" 2>/dev/null
 
 # Patch vendor_ramdisk_size in header (offset 24) and table entry 0 (offset DTB_ALIGN + 0)
 dd if="$VB_RAW" of=/tmp/ak3_vb_hdr.bin bs=4096 count=1 2>/dev/null
-write_u32() {
-  local file="$1" off="$2" val="$3"
-  printf "\\x$(printf '%02x' $((val & 255)))\\x$(printf '%02x' $(((val >> 8) & 255)))\\x$(printf '%02x' $(((val >> 16) & 255)))\\x$(printf '%02x' $(((val >> 24) & 255)))"     | dd of="$file" bs=1 seek="$off" count=4 conv=notrunc 2>/dev/null
-}
 write_u32 /tmp/ak3_vb_hdr.bin 24 "$NEW_RD_SZ"
-if [ "$TBL_NUM" -ge 1 ]; then
+if [ "${TBL_NUM:-0}" -ge 1 ]; then
   write_u32 /tmp/ak3_vb_tail.bin "$DTB_ALIGN" "$NEW_RD_SZ"
 fi
 
-# Assemble padded new vendor_boot image and flash to $VB_DEV
+# Assemble padded new vendor_boot image
 cat /tmp/ak3_vb_hdr.bin /tmp/ak3_vb_rd_new.lz4 > "$VB_NEW"
 PAD_RD=$((NEW_RD_ALIGN - NEW_RD_SZ))
 [ "$PAD_RD" -gt 0 ] && dd if=/dev/zero bs=1 count="$PAD_RD" >> "$VB_NEW" 2>/dev/null
 cat /tmp/ak3_vb_tail.bin >> "$VB_NEW"
 
-VB_PART_SZ=$(blockdev --getsize64 "$VB_DEV" 2>/dev/null || wc -c < "$VB_RAW")
-VB_NEW_SZ=$(wc -c < "$VB_NEW")
+VB_PART_SZ=$(blockdev --getsize64 "$VB_DEV" 2>/dev/null || wc -c < "$VB_RAW" | tr -dc '0-9')
+VB_NEW_SZ=$(wc -c < "$VB_NEW" | tr -dc '0-9')
+ui_print "  Assembled vendor_boot: ${VB_NEW_SZ} B (partition: ${VB_PART_SZ} B, rd: ${RD_SZ} -> ${NEW_RD_SZ})"
 [ "$VB_NEW_SZ" -le "$VB_PART_SZ" ] || abort "New vendor_boot ($VB_NEW_SZ B) exceeds partition ($VB_PART_SZ B)!"
 
 blockdev --setrw "$VB_DEV" 2>/dev/null || true
 dd if="$VB_NEW" of="$VB_DEV" bs=4096 conv=fsync 2>/dev/null || abort "Failed writing new vendor_boot to $VB_DEV!"
 sync
 rm -rf "$VB_RAW" "$VB_NEW" "$VB_RD_DIR" /tmp/ak3_vb_*
-ui_print "  vendor_boot$SLOT updated cleanly ($RD_SZ B -> $NEW_RD_SZ B)"
+ui_print "  vendor_boot$SLOT updated cleanly!"
 
 ### Step C: Flash unpadded vdlkm_creek.img to vendor_dlkm$SLOT + SHA256 verification
 ui_print "- Step C: Flashing vdlkm_creek.img to $VDLKM_NAME..."
