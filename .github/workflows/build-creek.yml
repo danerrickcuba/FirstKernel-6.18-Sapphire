@@ -73,9 +73,17 @@ jobs:
           sudo apt-get install -y bc bison build-essential ccache cpio curl flex \
             git libelf-dev libssl-dev lz4 pahole python3 unzip zip zstd erofs-utils rsync
 
-          mkdir -p prebuilts/clang-repo/clang-r584948c prebuilts/kbt/linux_musl-x86/bin prebuilts/make43/bin
-          curl -fsSL "https://googlesource.com" \
-            | tar -xz -C prebuilts/clang-repo/clang-r584948c
+          mkdir -p prebuilts/clang-repo prebuilts/kbt/linux_musl-x86/bin prebuilts/make43/bin
+          git clone --depth=1 --filter=blob:none --no-checkout \
+            "https://googlesource.com" prebuilts/clang-git
+          (
+            cd prebuilts/clang-git
+            git sparse-checkout init --cone
+            git sparse-checkout set clang-r584948c
+            git checkout main || git checkout master
+          )
+          mv prebuilts/clang-git/clang-r584948c prebuilts/clang-repo/clang-r584948c
+          rm -rf prebuilts/clang-git
 
           ln -sf "$(which pahole)" prebuilts/kbt/linux_musl-x86/bin/pahole
           ln -sf "$(which mkfs.erofs)" prebuilts/kbt/linux_musl-x86/bin/mkfs.erofs
@@ -138,9 +146,17 @@ jobs:
           sudo apt-get install -y bc bison build-essential ccache cpio curl flex \
             git libelf-dev libssl-dev lz4 pahole python3 unzip zip zstd erofs-utils rsync
 
-          mkdir -p prebuilts/clang-repo/clang-r584948c prebuilts/kbt/linux_musl-x86/bin prebuilts/make43/bin
-          curl -fsSL "https://googlesource.com" \
-            | tar -xz -C prebuilts/clang-repo/clang-r584948c
+          mkdir -p prebuilts/clang-repo prebuilts/kbt/linux_musl-x86/bin prebuilts/make43/bin
+          git clone --depth=1 --filter=blob:none --no-checkout \
+            "https://googlesource.com" prebuilts/clang-git
+          (
+            cd prebuilts/clang-git
+            git sparse-checkout init --cone
+            git sparse-checkout set clang-r584948c
+            git checkout main || git checkout master
+          )
+          mv prebuilts/clang-git/clang-r584948c prebuilts/clang-repo/clang-r584948c
+          rm -rf prebuilts/clang-git
 
           ln -sf "$(which pahole)" prebuilts/kbt/linux_musl-x86/bin/pahole
           ln -sf "$(which mkfs.erofs)" prebuilts/kbt/linux_musl-x86/bin/mkfs.erofs
