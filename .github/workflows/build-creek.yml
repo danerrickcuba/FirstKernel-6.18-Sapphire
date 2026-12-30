@@ -95,6 +95,9 @@ jobs:
           cmake -B /tmp/pahole-1.27/build -S /tmp/pahole-1.27 -D__LIB=lib -DCMAKE_INSTALL_PREFIX="$PWD/prebuilts/kbt/linux_musl-x86"
           cmake --build /tmp/pahole-1.27/build -j"$(nproc)" --target install
           rm -rf /tmp/pahole-1.27
+          PAHOLE_BIN=$(find prebuilts/kbt -name pahole -type f | head -n 1)
+          ln -sf "$PWD/$PAHOLE_BIN" prebuilts/kbt/linux_musl-x86/bin/pahole
+          export LD_LIBRARY_PATH="$PWD/prebuilts/kbt/linux_musl-x86/lib:$PWD/prebuilts/kbt/linux_musl-x86/lib64:${LD_LIBRARY_PATH:-}"
           ln -sf "$(which mkfs.erofs)" prebuilts/kbt/linux_musl-x86/bin/mkfs.erofs
           ln -sf "$(which fsck.erofs)" prebuilts/kbt/linux_musl-x86/bin/fsck.erofs
           ln -sf "$(which make)" prebuilts/make43/bin/make
@@ -109,6 +112,7 @@ jobs:
         run: |
           export CLANG_BIN="$PWD/prebuilts/clang-repo/clang-r584948c/bin"
           export KBUILD_TOOLS_BIN="$PWD/prebuilts/kbt/linux_musl-x86/bin"
+          export LD_LIBRARY_PATH="$PWD/prebuilts/kbt/linux_musl-x86/lib:$PWD/prebuilts/kbt/linux_musl-x86/lib64:${LD_LIBRARY_PATH:-}"
           export MAKE43_BIN="$PWD/prebuilts/make43/bin"
           ( while true; do sleep 60; echo "[MON $(date -u +%H:%M)] ram_avail=$(free -m | awk '/Mem:/{print $7}')MB swap=$(free -m | awk '/Swap:/{print $3}')MB"; done ) &
           WS_ROOT="$PWD/ws/kernel_platform" bash ws/kernel_platform/ci/scripts/build_all_ci.sh
@@ -177,6 +181,9 @@ jobs:
           cmake -B /tmp/pahole-1.27/build -S /tmp/pahole-1.27 -D__LIB=lib -DCMAKE_INSTALL_PREFIX="$PWD/prebuilts/kbt/linux_musl-x86"
           cmake --build /tmp/pahole-1.27/build -j"$(nproc)" --target install
           rm -rf /tmp/pahole-1.27
+          PAHOLE_BIN=$(find prebuilts/kbt -name pahole -type f | head -n 1)
+          ln -sf "$PWD/$PAHOLE_BIN" prebuilts/kbt/linux_musl-x86/bin/pahole
+          export LD_LIBRARY_PATH="$PWD/prebuilts/kbt/linux_musl-x86/lib:$PWD/prebuilts/kbt/linux_musl-x86/lib64:${LD_LIBRARY_PATH:-}"
           ln -sf "$(which mkfs.erofs)" prebuilts/kbt/linux_musl-x86/bin/mkfs.erofs
           ln -sf "$(which fsck.erofs)" prebuilts/kbt/linux_musl-x86/bin/fsck.erofs
           ln -sf "$(which make)" prebuilts/make43/bin/make
@@ -198,6 +205,7 @@ jobs:
                ws/kernel_platform/out-gki/Module.symvers ws/kernel_platform/out-gki/vmlinux -exec touch -c {} + 2>/dev/null || true
           export CLANG_BIN="$PWD/prebuilts/clang-repo/clang-r584948c/bin"
           export KBUILD_TOOLS_BIN="$PWD/prebuilts/kbt/linux_musl-x86/bin"
+          export LD_LIBRARY_PATH="$PWD/prebuilts/kbt/linux_musl-x86/lib:$PWD/prebuilts/kbt/linux_musl-x86/lib64:${LD_LIBRARY_PATH:-}"
           export MAKE43_BIN="$PWD/prebuilts/make43/bin"
           WS_ROOT=$PWD/ws/kernel_platform bash ws/kernel_platform/scripts/creek/import_creek_drivers.sh
           WS_ROOT="$PWD/ws/kernel_platform" bash ws/kernel_platform/ci/scripts/build_all_ci.sh
