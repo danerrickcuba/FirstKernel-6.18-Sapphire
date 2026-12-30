@@ -80,11 +80,14 @@ jobs:
             "${HOST}/${REPO}" prebuilts/clang-git
           (
             cd prebuilts/clang-git
+            LATEST_CLANG=$(git ls-tree --name-only HEAD | grep "^clang-r" | sort -V | tail -n 1)
+            echo "Found AOSP Clang: $LATEST_CLANG"
             git sparse-checkout init --cone
-            git sparse-checkout set clang-r584948c
-            git checkout main || git checkout master
+            git sparse-checkout set "$LATEST_CLANG"
+            git checkout HEAD
           )
-          mv prebuilts/clang-git/clang-r584948c prebuilts/clang-repo/clang-r584948c
+          CLANG_DIR=$(ls -d prebuilts/clang-git/clang-r* | head -n 1)
+          mv "$CLANG_DIR" prebuilts/clang-repo/clang-r584948c
           rm -rf prebuilts/clang-git
 
           ln -sf "$(which pahole)" prebuilts/kbt/linux_musl-x86/bin/pahole
@@ -155,11 +158,14 @@ jobs:
             "${HOST}/${REPO}" prebuilts/clang-git
           (
             cd prebuilts/clang-git
+            LATEST_CLANG=$(git ls-tree --name-only HEAD | grep "^clang-r" | sort -V | tail -n 1)
+            echo "Found AOSP Clang: $LATEST_CLANG"
             git sparse-checkout init --cone
-            git sparse-checkout set clang-r584948c
-            git checkout main || git checkout master
+            git sparse-checkout set "$LATEST_CLANG"
+            git checkout HEAD
           )
-          mv prebuilts/clang-git/clang-r584948c prebuilts/clang-repo/clang-r584948c
+          CLANG_DIR=$(ls -d prebuilts/clang-git/clang-r* | head -n 1)
+          mv "$CLANG_DIR" prebuilts/clang-repo/clang-r584948c
           rm -rf prebuilts/clang-git
 
           ln -sf "$(which pahole)" prebuilts/kbt/linux_musl-x86/bin/pahole
