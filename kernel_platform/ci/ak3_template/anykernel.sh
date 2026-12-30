@@ -140,11 +140,11 @@ VB_MAGIC=$(dd if="$VB_RAW" bs=1 count=8 2>/dev/null)
 [ "$VB_MAGIC" = "VNDRBOOT" ] || abort "Invalid vendor_boot magic: $VB_MAGIC"
 PG_SZ=$(od -An -tu4 -j 12 -N 4 "$VB_RAW" | awk '{print $1}')
 RD_SZ=$(od -An -tu4 -j 24 -N 4 "$VB_RAW" | awk '{print $1}')
-DTB_SZ=$(od -An -tu4 -j 2112 -N 4 "$VB_RAW" | awk '{print $1}')
-TBL_SZ=$(od -An -tu4 -j 2128 -N 4 "$VB_RAW" | awk '{print $1}')
-TBL_NUM=$(od -An -tu4 -j 2132 -N 4 "$VB_RAW" | awk '{print $1}')
-TBL_ESZ=$(od -An -tu4 -j 2136 -N 4 "$VB_RAW" | awk '{print $1}')
-BC_SZ=$(od -An -tu4 -j 2140 -N 4 "$VB_RAW" | awk '{print $1}')
+DTB_SZ=$(od -An -tu4 -j 28 -N 4 "$VB_RAW" | awk '{print $1}')
+TBL_SZ=$(od -An -tu4 -j 2112 -N 4 "$VB_RAW" | awk '{print $1}')
+TBL_NUM=$(od -An -tu4 -j 2116 -N 4 "$VB_RAW" | awk '{print $1}')
+TBL_ESZ=$(od -An -tu4 -j 2120 -N 4 "$VB_RAW" | awk '{print $1}')
+BC_SZ=$(od -An -tu4 -j 2124 -N 4 "$VB_RAW" | awk '{print $1}')
 
 align_pg() { echo $(( ($1 + PG_SZ - 1) / PG_SZ * PG_SZ )); }
 RD_ALIGN=$(align_pg "$RD_SZ")
