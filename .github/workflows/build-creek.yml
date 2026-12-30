@@ -4,16 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       variant:
-        description: "Root: SukiSU-Ultra, no root, or both"
+        description: "Root: BakaSU-SUSFS, no root, or both"
         required: true
-        default: sukisu
+        default: noksu
         type: choice
-        options: [sukisu, noksu, both]
-      sukisu_ref:
-        description: "SukiSU-Ultra branch, tag or commit"
-        required: true
-        default: main
-        type: string
+        options: [bakasu, noksu, both]
       lto_mode:
         description: "Clang LTO"
         required: true
@@ -21,28 +16,7 @@ on:
         type: choice
         options: [thin, full]
       localversion:
-        description: "Kernel LOCALVERSION (empty = -android17-8-gauto, i.e. 6.18.68-android17-8-g<sha>)"
-        required: false
-        default: ""
-        type: string
-      clang:
-        description: "Clang toolchain (6.18 needs a modern one; aosp-r584948c is the one the tree is tested with)"
-        required: true
-        default: aosp-r584948c
-        type: choice
-        options:
-          - aosp-r584948c
-          - aosp-latest
-          - android-23
-          - android-22
-          - llvm-23
-          - llvm-22
-          - neutron
-          - zyc
-          - one4lots
-          - custom
-      clang_custom:
-        description: "Only if clang=custom: owner/repo[@ref][#subdir] or a direct link to a .tar.xz/.tar.gz/.tar.zst"
+        description: "Kernel LOCALVERSION (empty = -android17-8-gauto)"
         required: false
         default: ""
         type: string
@@ -61,7 +35,7 @@ jobs:
       - id: m
         run: |
           case "${{ inputs.variant }}" in
-            both) echo 'variants=["sukisu","noksu"]' >> "$GITHUB_OUTPUT" ;;
+            both) echo 'variants=["bakasu","noksu"]' >> "$GITHUB_OUTPUT" ;;
             *)    echo 'variants=["${{ inputs.variant }}"]' >> "$GITHUB_OUTPUT" ;;
           esac
 
@@ -86,28 +60,44 @@ jobs:
             kernel_platform/ci
             kernel_platform/scripts
             kernel_platform/BakaSU
-      - uses: ./ws/.github/actions/setup-k618
-        with:
-          swap_gb: ${{ inputs.swap_gb }}
-          clang: ${{ inputs.clang }}
-          clang_custom: ${{ inputs.clang_custom }}
+
+      - name: Setup swap, build tools & AOSP Clang r584948c
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l ${{ inputs.swap_gb }}G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache cpio curl flex \
+            git libelf-dev libssl-dev lz4 pahole python3 unzip zip zstd erofs-utils rsync
+
+          mkdir -p prebuilts/clang-repo/clang-r584948c prebuilts/kbt/linux_musl-x86/bin prebuilts/make43/bin
+          curl -fsSL "https://googlesource.com" \
+            | tar -xz -C prebuilts/clang-repo/clang-r584948c
+
+          ln -sf "$(which pahole)" prebuilts/kbt/linux_musl-x86/bin/pahole
+          ln -sf "$(which mkfs.erofs)" prebuilts/kbt/linux_musl-x86/bin/mkfs.erofs
+          ln -sf "$(which fsck.erofs)" prebuilts/kbt/linux_musl-x86/bin/fsck.erofs
+          ln -sf "$(which make)" prebuilts/make43/bin/make
+
       - name: Build GKI Image and in-tree modules
         env:
           STAGE: gki
           VARIANT: ${{ matrix.variant }}
-          SUKISU_REF: ${{ inputs.sukisu_ref }}
           LTO_MODE: ${{ inputs.lto_mode }}
           LOCALVERSION: ${{ inputs.localversion }}
           LLD_THREADS: "1"
         run: |
-          export CLANG_BIN="${CLANG_BIN_SEL:-$PWD/prebuilts/clang-repo/clang-r584948c/bin}"
+          export CLANG_BIN="$PWD/prebuilts/clang-repo/clang-r584948c/bin"
           export KBUILD_TOOLS_BIN="$PWD/prebuilts/kbt/linux_musl-x86/bin"
           export MAKE43_BIN="$PWD/prebuilts/make43/bin"
           ( while true; do sleep 60; echo "[MON $(date -u +%H:%M)] ram_avail=$(free -m | awk '/Mem:/{print $7}')MB swap=$(free -m | awk '/Swap:/{print $3}')MB"; done ) &
-          if [ "$STAGE" = "modules" ]; then WS_ROOT=$PWD/ws bash ws/kernel_platform/scripts/creek/import_creek_drivers.sh; fi
           bash ws/kernel_platform/ci/scripts/build_all_ci.sh
           tar -I 'zstd -3 -T0' -C ws/kernel_platform -cf out-gki.tar.zst out-gki
           ls -lh out-gki.tar.zst
+
       - uses: actions/upload-artifact@v4
         with:
           name: out-gki-${{ matrix.variant }}
@@ -135,19 +125,36 @@ jobs:
             kernel_platform/ci
             kernel_platform/scripts
             kernel_platform/BakaSU
-      - uses: ./ws/.github/actions/setup-k618
-        with:
-          swap_gb: ${{ inputs.swap_gb }}
-          clang: ${{ inputs.clang }}
-          clang_custom: ${{ inputs.clang_custom }}
+
+      - name: Setup swap, build tools & AOSP Clang r584948c
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l ${{ inputs.swap_gb }}G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache cpio curl flex \
+            git libelf-dev libssl-dev lz4 pahole python3 unzip zip zstd erofs-utils rsync
+
+          mkdir -p prebuilts/clang-repo/clang-r584948c prebuilts/kbt/linux_musl-x86/bin prebuilts/make43/bin
+          curl -fsSL "https://googlesource.com" \
+            | tar -xz -C prebuilts/clang-repo/clang-r584948c
+
+          ln -sf "$(which pahole)" prebuilts/kbt/linux_musl-x86/bin/pahole
+          ln -sf "$(which mkfs.erofs)" prebuilts/kbt/linux_musl-x86/bin/mkfs.erofs
+          ln -sf "$(which fsck.erofs)" prebuilts/kbt/linux_musl-x86/bin/fsck.erofs
+          ln -sf "$(which make)" prebuilts/make43/bin/make
+
       - uses: actions/download-artifact@v4
         with:
           name: out-gki-${{ matrix.variant }}
+
       - name: Build vendor modules and the AnyKernel3 zip
         env:
           STAGE: modules
           VARIANT: ${{ matrix.variant }}
-          SUKISU_REF: ${{ inputs.sukisu_ref }}
           LTO_MODE: ${{ inputs.lto_mode }}
           LOCALVERSION: ${{ inputs.localversion }}
           LLD_THREADS: "2"
@@ -155,11 +162,12 @@ jobs:
           tar -I zstd -C ws/kernel_platform -xf out-gki.tar.zst && rm -f out-gki.tar.zst
           find ws/kernel_platform/out-gki/include ws/kernel_platform/out-gki/scripts ws/kernel_platform/out-gki/tools \
                ws/kernel_platform/out-gki/Module.symvers ws/kernel_platform/out-gki/vmlinux -exec touch -c {} + 2>/dev/null || true
-          export CLANG_BIN="${CLANG_BIN_SEL:-$PWD/prebuilts/clang-repo/clang-r584948c/bin}"
+          export CLANG_BIN="$PWD/prebuilts/clang-repo/clang-r584948c/bin"
           export KBUILD_TOOLS_BIN="$PWD/prebuilts/kbt/linux_musl-x86/bin"
           export MAKE43_BIN="$PWD/prebuilts/make43/bin"
-          if [ "$STAGE" = "modules" ]; then WS_ROOT=$PWD/ws bash ws/kernel_platform/scripts/creek/import_creek_drivers.sh; fi
+          WS_ROOT=$PWD/ws/kernel_platform bash ws/kernel_platform/scripts/creek/import_creek_drivers.sh
           bash ws/kernel_platform/ci/scripts/build_all_ci.sh
+
       - uses: actions/upload-artifact@v4
         with:
           name: FirstKernel-6.18-${{ matrix.variant }}-creek
