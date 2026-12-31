@@ -261,3 +261,4 @@ goodix_ts.ko
 nt36xxx-i2c.ko
 synaptics_tcm_ts.ko
 silead_fp.ko
+qrng_dlkm.ko
