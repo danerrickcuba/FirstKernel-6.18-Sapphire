@@ -9,6 +9,11 @@ on:
         default: noksu
         type: choice
         options: [bakasu, noksu, both]
+      gki_run_id:
+        description: 'Optional run ID to reuse out-gki artifact (skips 34m GKI build)'
+        required: false
+        default: ''
+        type: string
       lto_mode:
         description: "Clang LTO"
         required: true
@@ -41,6 +46,7 @@ jobs:
 
   gki:
     needs: matrix
+    if: ${{ inputs.gki_run_id == '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -127,6 +133,7 @@ jobs:
 
   modules:
     needs: [matrix, gki]
+    if: ${{ always() && needs.matrix.result == 'success' && (needs.gki.result == 'success' || inputs.gki_run_id != '') }}
     strategy:
       fail-fast: false
       matrix:
@@ -189,8 +196,14 @@ jobs:
           ln -sf "$(which make)" prebuilts/make43/bin/make
 
       - uses: actions/download-artifact@v4
+        if: ${{ inputs.gki_run_id == '' }}
         with:
           name: out-gki-${{ matrix.variant }}
+      - name: Reuse existing GKI artifact from gki_run_id
+        if: ${{ inputs.gki_run_id != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "${{ inputs.gki_run_id }}" -n "out-gki-${{ matrix.variant }}" 
 
       - name: Build vendor modules and the AnyKernel3 zip
         env:
