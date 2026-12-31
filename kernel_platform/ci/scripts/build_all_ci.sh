@@ -291,7 +291,12 @@ if [ -d "$VENDOR/creek-extra" ]; then
   run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$BUILD_JOBS" M="$VENDOR/creek-extra" \
     SOC="$SOC" KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla \
     KBUILD_EXTRA_SYMBOLS="$SOC/Module.symvers" \
-    KCFLAGS="-Wno-error -Werror=incompatible-function-pointer-types" -k modules 2>&1 | tee "$LOGDIR/creek_extra.log" || true
+    CONFIG_LC_CHARGER_MANAGER=m CONFIG_LC_CHARGER_CLASS=m CONFIG_LC_CHARGER_IC=m \
+    CONFIG_LC_SUBPMIC_SC6601A=m CONFIG_LC_SUBPMIC_NU6601=m CONFIG_LC_SUBPMIC_SY6976=m \
+    CONFIG_LC_SUBPMIC_BASE=m CONFIG_LC_CHARGEPUMP_BQ25960=m CONFIG_LC_CHARGEPUMP_SC853X=m \
+    CONFIG_LC_BC12_SOFT=m CONFIG_LC_FG_BQ28Z610=m CONFIG_LC_CHARGER_PARTITION=m \
+    CONFIG_LEDS_SUBPMIC_FLASH=m CONFIG_FINGERPRINT_SILEAD=m CONFIG_XIAOMI_FINGERPRINT=m \
+    KCFLAGS="-Wno-error" -k modules 2>&1 | tee "$LOGDIR/creek_extra.log" || true
   find "$VENDOR/creek-extra" -name "*.ko" -exec cp -f {} "$PAYLOAD/" \;
   find "$VENDOR/creek-extra" -type f \( -name "*.o" -o -name "*.a" -o -name ".*.cmd" -o -name "*.mod" -o -name "*.mod.c" \) -delete
 fi
@@ -315,7 +320,7 @@ REPOS=(
   "graphics|graphics-kernel|KGSL_PATH=%D CONFIG_ARCH_KHAJE=y CONFIG_QCOM_KGSL=m CONFIG_ARM_SMMU=m|$MMINC|-DCONFIG_ARCH_KHAJE=1 -DCONFIG_QCOM_KGSL=1 -DCONFIG_ARM_SMMU=1"
   "camera|camera-kernel|CAMERA_KERNEL_ROOT=%D KERNEL_ROOT=$COMMON MODNAME=camera CONFIG_ARCH_KHAJE=y CONFIG_ARCH_BENGAL=y|$TP/securemsm-kernel/include $TP/securemsm-kernel/include/linux|-DCONFIG_ARCH_KHAJE=1 -DCONFIG_ARCH_BENGAL=1"
   "video|video-driver|VIDEO_ROOT=%D CONFIG_ARCH_KHAJE=y|$TP/securemsm-kernel/include $TP/securemsm-kernel/include/linux|-DCONFIG_ARCH_KHAJE=1"
-  "audio|../../../../vendor/sapphire-audio|AUDIO_ROOT=%D MODNAME=audio_dlkm CONFIG_ARCH_KHAJE=y|$MMINC|-DCONFIG_ARCH_KHAJE=1 -Wno-error -Wno-incompatible-function-pointer-types"
+  "audio|../../../../vendor/sapphire-audio|AUDIO_ROOT=%D MODNAME=audio_dlkm CONFIG_ARCH_KHAJE=y CONFIG_SND_SOC_FS15XXX=m CONFIG_SND_SOC_SIPA=m|$MMINC|-DCONFIG_ARCH_KHAJE=1 -Wno-error -Wno-incompatible-function-pointer-types"
   "wlan_platform|wlan/platform|WLAN_PLATFORM_ROOT=%D CONFIG_ARCH_KHAJE=y CONFIG_CNSS_UTILS=m CONFIG_CNSS_GENL=m CONFIG_WCNSS_MEM_PRE_ALLOC=m CONFIG_CNSS_QMI_SVC=m CONFIG_CNSS_OUT_OF_TREE=y CONFIG_ICNSS2=m CONFIG_ICNSS2_QMI=y|$RMINC|-DCONFIG_ARCH_KHAJE=1"
   "bt|bt-kernel|BT_ROOT=%D CONFIG_ARCH_KHAJE=y CONFIG_MSM_BT_POWER=m CONFIG_BTFM_SLIM=m CONFIG_I2C_RTC6226_QCA=m|$MMINC|-DCONFIG_ARCH_KHAJE=1"
   "wlan|wlan/qcacld-3.0|WLAN_ROOT=%D WLAN_COMMON_ROOT=../qca-wifi-host-cmn MODNAME=wlan DEVNAME=wlan WLAN_CTRL_NAME=wlan WLAN_PROFILE=wlan CONFIG_ARCH_KHAJE=y CONFIG_CNSS_OUT_OF_TREE=y CONFIG_ICNSS2=m CONFIG_QCA_CLD_WLAN=m|$RMINC|-DCONFIG_ARCH_KHAJE=1"
