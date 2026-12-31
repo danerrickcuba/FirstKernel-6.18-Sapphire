@@ -301,6 +301,9 @@ if [ -d "$VENDOR/creek-extra" ]; then
   find "$VENDOR/creek-extra" -type f \( -name "*.o" -o -name "*.a" -o -name ".*.cmd" -o -name "*.mod" -o -name "*.mod.c" \) -delete
 fi
 
+# Stub msm_fbdev_init/free when CONFIG_DRM_FBDEV_EMULATION=y in GKI without msm_fbdev.o
+sed -i 's/struct drm_fb_helper \*msm_fbdev_init(struct drm_device \*dev);/static inline struct drm_fb_helper *msm_fbdev_init(struct drm_device *dev) { return NULL; }/' "$TP/display-drivers/msm/msm_drv.h"
+sed -i 's/void msm_fbdev_free(struct drm_device \*dev);/static inline void msm_fbdev_free(struct drm_device *dev) {}/' "$TP/display-drivers/msm/msm_drv.h"
 echo "=== Phase 4: Build all 13 techpacks ==="
 TPCONF="$ASSETS/tp-autoconf.h"
 MMINC="$TP/synx-kernel/msm/synx $TP/synx-kernel/include $TP/synx-kernel/include/uapi $TP/synx-kernel/include/uapi/synx/media $TP/mm-drivers/hw_fence/include $TP/mm-drivers/hfi_core/inc $TP/mm-drivers/msm_ext_display/include $TP/mm-drivers/sync_fence/include $TP/securemsm-kernel/hdcp $TP/securemsm-kernel/include $TP/securemsm-kernel/include/linux $TP/dsp-kernel/include"
