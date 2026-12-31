@@ -31,6 +31,9 @@ AUD_CODECS="$AUD_ROOT/asoc/codecs"
 cp -a "$CREEK_SRC/src/audio-kernel/asoc/codecs/fs15xxx" "$AUD_CODECS/"
 cp -a "$CREEK_SRC/src/audio-kernel/asoc/codecs/sipa" "$AUD_CODECS/"
 find "$AUD_CODECS/fs15xxx" "$AUD_CODECS/sipa" -name "*.symversions" -delete
+sed -i 's/\bcrc32(/sipa_crc32(/g' "$AUD_CODECS/sipa/"*.h "$AUD_CODECS/sipa/"*.c 2>/dev/null || true
+sed -i '1i #ifndef GPIOF_DIR_IN\n#define GPIOF_DIR_IN (1 << 0)\n#endif\n#ifndef devm_gpio_request_one\n#define devm_gpio_request_one(dev, gpio, flags, label) gpio_request_one(gpio, flags, label)\n#endif' "$AUD_CODECS/sipa/sipa.c"
+
 
 # Remove -Werror in codecs Kbuild and add fs15xxx/sipa to top-level audio Kbuild
 sed -i 's/-Werror//g' "$AUD_CODECS/Kbuild"
@@ -65,8 +68,14 @@ cat << 'COMPAT_EOF' > "$CREEK_EXTRA/creek_618_compat.h"
 #define strlcpy strscpy
 #endif
 
+#ifndef GPIOF_DIR_IN
+#define GPIOF_DIR_IN (1 << 0)
+#endif
+#ifndef devm_gpio_request_one
+#define devm_gpio_request_one(dev, gpio, flags, label) gpio_request_one(gpio, flags, label)
+#endif
 #ifndef devm_gpio_request
-#define devm_gpio_request(dev, gpio, label) devm_gpio_request_one(dev, gpio, GPIOF_DIR_IN, label)
+#define devm_gpio_request(dev, gpio, label) gpio_request_one(gpio, GPIOF_DIR_IN, label)
 #endif
 
 #define hrtimer_init(timer, clock_id, mode) hrtimer_setup(timer, NULL, clock_id, mode)
