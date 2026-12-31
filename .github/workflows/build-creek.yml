@@ -203,7 +203,7 @@ jobs:
         if: ${{ inputs.gki_run_id != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download "${{ inputs.gki_run_id }}" -n "out-gki-${{ matrix.variant }}" 
+        run: gh run download "${{ inputs.gki_run_id }}" -R "${{ github.repository }}" -n "out-gki-${{ matrix.variant }}" 
 
       - name: Build vendor modules and the AnyKernel3 zip
         env:
