@@ -33,6 +33,7 @@ cp -a "$CREEK_SRC/src/audio-kernel/asoc/codecs/sipa" "$AUD_CODECS/"
 find "$AUD_CODECS/fs15xxx" "$AUD_CODECS/sipa" -name "*.symversions" -delete
 sed -i 's/\bcrc32(/sipa_crc32(/g' "$AUD_CODECS/sipa/"*.h "$AUD_CODECS/sipa/"*.c 2>/dev/null || true
 sed -i '1i #ifndef GPIOF_DIR_IN\n#define GPIOF_DIR_IN (1 << 0)\n#endif\n#ifndef devm_gpio_request_one\n#define devm_gpio_request_one(dev, gpio, flags, label) gpio_request_one(gpio, flags, label)\n#endif' "$AUD_CODECS/sipa/sipa.c"
+sed -i 's/SND_SOC_DAIFMT_CBS_CFS/SND_SOC_DAIFMT_CBC_CFC/g; s/SND_SOC_DAIFMT_MASTER_MASK/SND_SOC_DAIFMT_CLOCK_PROVIDER_MASK/g' "$AUD_CODECS/sipa/"*.c 2>/dev/null || true
 
 
 # Remove -Werror in codecs Kbuild and add fs15xxx/sipa to top-level audio Kbuild
